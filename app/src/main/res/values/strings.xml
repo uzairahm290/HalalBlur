@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">HalalBlur</string>
+    <string name="channel_name">Screen blurring</string>
+    <string name="notification_title">HalalBlur is active</string>
+    <string name="notification_text">Blurring people on screen. Everything stays on this phone.</string>
+    <string name="stop">Stop</string>
+    <string name="accessibility_label">HalalBlur full-strength overlay</string>
+    <string name="accessibility_description">Lets HalalBlur draw a fully opaque blur over other apps while still letting your taps through. This service does not read screen content, text or your actions.</string>
+</resources>
