@@ -1,7 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
+}
+val isBundleTask = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 
 android {
     namespace = "com.halalblur.app"
@@ -10,7 +18,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.halalblur.app"
+        applicationId = "com.wrenchtopia.halalblur"
         minSdk = 30
         targetSdk = 36
         versionCode = 1
@@ -18,19 +26,31 @@ android {
     }
 
     // One APK per CPU type (arm64 covers nearly all current phones) plus a universal APK.
+    // Disabled for AAB bundle tasks because Play App Signing handles ABI splits automatically.
     splits {
         abi {
-            isEnable = true
+            isEnable = !isBundleTask
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
         }
     }
 
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -45,8 +65,9 @@ android {
     androidResources { noCompress += listOf("tflite", "onnx") }
 
     // ONNX Runtime and MediaPipe ship large native libraries for three ABIs; compressing them
-    // keeps the single universal APK small enough to share. They are extracted once at install.
-    packaging { jniLibs { useLegacyPackaging = true } }
+    // keeps the single universal APK small enough to share. For AABs, keep them uncompressed
+    // for Play Store and Android 15+/16 16 KB page-size compatibility.
+    packaging { jniLibs { useLegacyPackaging = !isBundleTask } }
 
     testOptions { unitTests.isReturnDefaultValues = true }
 }

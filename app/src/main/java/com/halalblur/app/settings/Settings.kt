@@ -73,6 +73,12 @@ enum class BlurStyle(val label: String) {
     SOLID("Solid"),
 }
 
+enum class ThemeMode(val label: String) {
+    LIGHT("Light"),
+    SYSTEM("System"),
+    DARK("Dark"),
+}
+
 data class Settings(
     val target: BlurTarget = BlurTarget.WOMEN,
     val blurUncertain: Boolean = true,
@@ -86,6 +92,7 @@ data class Settings(
     val showDebug: Boolean = false,
     /** First-run setup has been completed or skipped. */
     val onboarded: Boolean = false,
+    val theme: ThemeMode = ThemeMode.LIGHT,
 )
 
 /** Process-wide settings, persisted in SharedPreferences and observed live by the capture service. */
@@ -110,6 +117,7 @@ object SettingsStore {
             blurStrength = prefs.getFloat("blurStrength", d.blurStrength).coerceIn(0f, 1f),
             showDebug = prefs.getBoolean("showDebug", d.showDebug),
             onboarded = prefs.getBoolean("onboarded", d.onboarded),
+            theme = enumOr(prefs.getString("theme", null), d.theme),
         )
     }
 
@@ -127,6 +135,7 @@ object SettingsStore {
             .putFloat("blurStrength", s.blurStrength)
             .putBoolean("showDebug", s.showDebug)
             .putBoolean("onboarded", s.onboarded)
+            .putString("theme", s.theme.name)
             .apply()
     }
 

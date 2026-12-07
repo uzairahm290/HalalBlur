@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -92,13 +93,15 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
+    val isDark = c.background.luminance() < 0.5f
     val index = options.indexOf(selected).coerceAtLeast(0)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(c.surfaceContainerHighest)
+            .background(if (isDark) c.surfaceContainerLowest else c.surfaceContainerHighest)
+            .then(if (isDark) Modifier.border(1.dp, c.outline.copy(alpha = 0.7f), MaterialTheme.shapes.small) else Modifier)
             .padding(4.dp),
     ) {
         val segment = maxWidth / options.size
@@ -113,8 +116,8 @@ fun <T> SegmentedControl(
                 .width(segment)
                 .fillMaxHeight()
                 .clip(MaterialTheme.shapes.extraSmall)
-                .background(c.surface)
-                .border(1.dp, c.outline, MaterialTheme.shapes.extraSmall),
+                .background(if (isDark) c.surfaceContainerHighest else c.surface)
+                .border(1.dp, if (isDark) c.primary.copy(alpha = 0.35f) else c.outline, MaterialTheme.shapes.extraSmall),
         )
         Row(Modifier.fillMaxWidth().fillMaxHeight().selectableGroup()) {
             options.forEach { option ->

@@ -99,6 +99,7 @@ import com.halalblur.app.settings.Performance
 import com.halalblur.app.settings.Settings
 import com.halalblur.app.settings.SettingsStore
 import com.halalblur.app.settings.Strictness
+import com.halalblur.app.settings.ThemeMode
 
 class HomeActions(
     val start: () -> Unit,
@@ -598,6 +599,10 @@ private fun ColumnScope.AdjustTab(settings: Settings) {
         },
         tag = { if (it == Performance.BALANCED) "Recommended" else null },
     )
+
+    Spacer(Modifier.height(28.dp))
+    SectionLabel("App theme")
+    SegmentedControl(ThemeMode.entries, settings.theme, { t -> SettingsStore.update { it.copy(theme = t) } }, { it.label })
 
     Spacer(Modifier.height(28.dp))
     SectionLabel("Diagnostics")
