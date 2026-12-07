@@ -36,6 +36,7 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <!-- Temporarily disabled for Play Store closed testing; revert commit to re-enable.
         <service
             android:name=".overlay.BlurAccessibilityService"
             android:exported="false"
@@ -48,5 +49,6 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service" />
         </service>
+        -->
     </application>
 </manifest>

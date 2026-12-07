@@ -229,19 +229,8 @@ private fun ColumnScope.HomeTab(settings: Settings, status: PipelineStatus, setu
     AnimatedVisibility(message != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
         Banner(BannerKind.ERROR, message.orEmpty(), Icons.Rounded.Warning, Modifier.padding(top = 12.dp))
     }
-    AnimatedVisibility(status.running && status.overlayMode == OverlayMode.APP, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        Banner(
-            BannerKind.WARNING,
-            title = "Blur is 80% opaque",
-            text = "Android limits ordinary overlays, so people can stay faintly visible. Turn on the accessibility overlay for a fully opaque blur.",
-            icon = Icons.Rounded.Warning,
-            action = "Turn on full strength",
-            onAction = actions.openAccessibilitySettings,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-    }
 
-    AnimatedVisibility(!(setup.overlay && setup.fullStrength && setup.notifications)) {
+    AnimatedVisibility(!(setup.overlay && setup.notifications)) {
         Column {
             Spacer(Modifier.height(28.dp))
             SetupCard(setup, actions)
@@ -315,7 +304,7 @@ private fun PowerCard(settings: Settings, status: PipelineStatus, fullStrength: 
                     Spacer(Modifier.height(6.dp))
                     Text(
                         if (on) {
-                            "${settings.target.label} · ${settings.strictness.label} · ${if (fullStrength) "Full strength" else "80% opacity"}"
+                            "${settings.target.label} · ${settings.strictness.label}"
                         } else {
                             "Android will ask to share your screen. Choose Entire screen; nothing is recorded."
                         },
@@ -433,8 +422,8 @@ private fun PowerGlyph(color: androidx.compose.ui.graphics.Color, size: Dp) {
 private fun SetupCard(setup: SetupState, actions: HomeActions) {
     val c = MaterialTheme.colorScheme
     val showNotifications = Build.VERSION.SDK_INT >= 33
-    val total = if (showNotifications) 3 else 2
-    val done = listOf(setup.overlay, setup.fullStrength, showNotifications && setup.notifications).count { it }
+    val total = if (showNotifications) 2 else 1
+    val done = listOf(setup.overlay, showNotifications && setup.notifications).count { it }
     val progress by animateFloatAsState(done / total.toFloat(), tween(400), label = "setupProgress")
 
     AppCard(padding = false) {
@@ -461,20 +450,9 @@ private fun SetupCard(setup: SetupState, actions: HomeActions) {
             action = "Allow",
             onAction = actions.openOverlaySettings,
         )
-        SetupRow(
-            number = 2,
-            title = "Full-strength blur",
-            body = "Turn on HalalBlur in Accessibility so the blur is fully opaque. It only draws; it reads nothing. " +
-                "If the switch is greyed out, open App info, tap the menu, then \"Allow restricted settings\".",
-            done = setup.fullStrength,
-            action = "Open Accessibility",
-            onAction = actions.openAccessibilitySettings,
-            secondaryAction = "App info",
-            onSecondary = actions.openAppInfo,
-        )
         if (showNotifications) {
             SetupRow(
-                number = 3,
+                number = 2,
                 title = "Notifications",
                 body = "Shows a Stop button in your notifications while blurring.",
                 done = setup.notifications,
@@ -662,7 +640,7 @@ private fun ColumnScope.AboutTab(status: PipelineStatus, actions: HomeActions) {
                 "Overlay",
                 when (status.overlayMode) {
                     OverlayMode.ACCESSIBILITY -> "Full strength"
-                    OverlayMode.APP -> "80% opacity"
+                    OverlayMode.APP -> "App overlay"
                     else -> "None"
                 },
             )

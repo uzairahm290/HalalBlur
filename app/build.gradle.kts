@@ -21,8 +21,8 @@ android {
         applicationId = "com.wrenchtopia.halalblur"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = 2
+        versionName = "0.2.1"
     }
 
     // One APK per CPU type (arm64 covers nearly all current phones) plus a universal APK.
