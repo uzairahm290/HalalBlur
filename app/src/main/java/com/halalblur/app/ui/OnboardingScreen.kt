@@ -1,9 +1,6 @@
 package com.halalblur.app.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -66,13 +63,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.halalblur.app.overlay.BlurAccessibilityService
 import com.halalblur.app.settings.BlurTarget
@@ -92,14 +87,10 @@ fun OnboardingScreen(resumeTick: Int, actions: HomeActions, onFinish: (startNow:
     }
     var index by rememberSaveable { mutableIntStateOf(0) }
     val step = steps[index]
-    val context = LocalContext.current
     val settings by SettingsStore.state.collectAsStateWithLifecycle()
     val a11y by BlurAccessibilityService.instance.collectAsStateWithLifecycle()
-    val canOverlay = remember(resumeTick) { AndroidSettings.canDrawOverlays(context) }
-    val notificationsOk = remember(resumeTick) {
-        Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    }
+    val canOverlay = rememberOverlayAllowed(resumeTick)
+    val notificationsOk = rememberNotificationsAllowed(resumeTick)
     val overlayReady = canOverlay || a11y != null
     val next = { if (index < steps.lastIndex) index++ }
 
@@ -324,29 +315,19 @@ private fun Choices(target: BlurTarget, unsure: Boolean, nsfw: NsfwMode) {
     Heading("Your choices", "Who should be blurred?", "You can change any of this later from the main screen.")
     Spacer(Modifier.height(24.dp))
     SectionLabel("Blur")
-    SegmentedControl(BlurTarget.entries, target, { t -> SettingsStore.update { it.copy(target = t) } }, { it.label })
-    AnimatedVisibility(target != BlurTarget.EVERYONE, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        AppCard(Modifier.padding(top = 12.dp), padding = false) {
-            SwitchRow(
-                title = "Blur when unsure",
-                body = "Someone whose face has not been seen yet, for example from behind, stays blurred until the app is confident. Recommended.",
-                checked = unsure,
-                onChange = { v -> SettingsStore.update { it.copy(blurUncertain = v) } },
-            )
-        }
-    }
+    BlurTargetPicker(
+        target, unsure,
+        unsureBody = "Someone whose face has not been seen yet, for example from behind, stays blurred until the app is confident. Recommended.",
+    )
     Spacer(Modifier.height(28.dp))
     SectionLabel("Explicit content")
-    SegmentedControl(NsfwMode.entries, nsfw, { m -> SettingsStore.update { it.copy(nsfw = m) } }, { it.label })
-    Spacer(Modifier.height(10.dp))
-    Text(
-        when (nsfw) {
+    NsfwPicker(
+        nsfw,
+        hint = when (nsfw) {
             NsfwMode.OFF -> "Explicit content is not checked separately."
             NsfwMode.STANDARD -> "Blurs anyone showing exposed intimate parts."
             NsfwMode.STRICT -> "Also blurs covered intimate areas, bare bellies and bare chests. Blurs more by mistake."
         },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

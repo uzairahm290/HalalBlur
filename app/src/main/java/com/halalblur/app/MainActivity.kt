@@ -3,7 +3,6 @@ package com.halalblur.app
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
@@ -27,12 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
 import com.halalblur.app.capture.CaptureService
 import com.halalblur.app.ui.HalalBlurTheme
 import com.halalblur.app.ui.HomeActions
 import com.halalblur.app.ui.HomeScreen
 import com.halalblur.app.ui.OnboardingScreen
+import com.halalblur.app.ui.notificationsAllowed
 import com.halalblur.app.settings.SettingsStore
 import com.halalblur.app.settings.ThemeMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -160,9 +159,7 @@ class MainActivity : ComponentActivity() {
             openOverlaySettings()
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!notificationsAllowed(this)) {
             // Not required, but without it the "Stop" notification is hidden. Capture starts either way.
             startAfterNotificationPrompt = true
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
