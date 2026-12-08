@@ -103,29 +103,46 @@ class StrictnessTest {
         return tr.active.single()
     }
 
+    /** One frame's decision, in the order the pipeline makes it. */
+    private fun blurs(t: Track, s: Settings): Boolean {
+        BlurPolicy.updateCleared(t, s)
+        return BlurPolicy.shouldBlur(t, s)
+    }
+
+    @Test
+    fun askingWhetherToBlurChangesNothing() {
+        val t = track(6f, 6f)
+        val s = Settings(target = BlurTarget.WOMEN)
+        assertTrue(BlurPolicy.shouldBlur(t, s))
+        assertFalse(t.cleared)
+        BlurPolicy.updateCleared(t, s)
+        assertTrue(t.cleared)
+        assertFalse(BlurPolicy.shouldBlur(t, s))
+    }
+
     @Test
     fun repeatedWeakReadingDoesNotBecomeCertainty() {
         // The woman in the failing TikTok screenshot read as +1.9 (87% male) every frame.
         val t = track(1.9f, 1.9f, 1.9f, 1.9f, 1.9f, 1.9f)
         assertEquals(1.9f, t.maleScore, 0.01f)
-        assertTrue("must stay blurred in Women mode", BlurPolicy.shouldBlur(t, Settings(target = BlurTarget.WOMEN)))
+        assertTrue("must stay blurred in Women mode", blurs(t, Settings(target = BlurTarget.WOMEN)))
     }
 
     @Test
     fun confidentManIsUnblurredOnlyAfterTwoReadings() {
         val once = track(6f)
-        assertTrue(BlurPolicy.shouldBlur(once, Settings(target = BlurTarget.WOMEN)))
+        assertTrue(blurs(once, Settings(target = BlurTarget.WOMEN)))
         val twice = track(6f, 6f)
-        assertFalse(BlurPolicy.shouldBlur(twice, Settings(target = BlurTarget.WOMEN)))
+        assertFalse(blurs(twice, Settings(target = BlurTarget.WOMEN)))
         // In Men mode the same person is blurred.
-        assertTrue(BlurPolicy.shouldBlur(track(6f, 6f), Settings(target = BlurTarget.MEN)))
+        assertTrue(blurs(track(6f, 6f), Settings(target = BlurTarget.MEN)))
     }
 
     @Test
     fun stricterSettingNeedsMoreConfidenceToUnblur() {
         val s = Settings(target = BlurTarget.WOMEN)
-        assertFalse(BlurPolicy.shouldBlur(track(3.5f, 3.5f), s.copy(strictness = Strictness.BALANCED)))
-        assertTrue(BlurPolicy.shouldBlur(track(3.5f, 3.5f), s.copy(strictness = Strictness.STRICT)))
+        assertFalse(blurs(track(3.5f, 3.5f), s.copy(strictness = Strictness.BALANCED)))
+        assertTrue(blurs(track(3.5f, 3.5f), s.copy(strictness = Strictness.STRICT)))
     }
 
     @Test
@@ -133,9 +150,9 @@ class StrictnessTest {
         val tr = Tracker()
         val s = Settings(target = BlurTarget.WOMEN)
         listOf(5f, 5f).forEachIndexed { i, l -> tr.update(listOf(Subject(box, 0.9f, l, null)), i * 100_000_000L) }
-        assertFalse(BlurPolicy.shouldBlur(tr.active.single(), s))
+        assertFalse(blurs(tr.active.single(), s))
         tr.update(listOf(Subject(box, 0.9f, 1f, null)), 300_000_000L) // average drops to 3.4, above 3.0 - 1.5
-        assertFalse(BlurPolicy.shouldBlur(tr.active.single(), s))
+        assertFalse(blurs(tr.active.single(), s))
     }
 
     @Test
