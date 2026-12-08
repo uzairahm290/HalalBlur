@@ -42,7 +42,7 @@ MediaProjection (full resolution)
 
 **Seeing through our own blur.** Screen capture records our overlay too, so a naive design only sees its own mosaic on the next frame and loses the person. That makes the blur flicker or go stale. HalalBlur leaves one pixel per 4x4 block transparent inside the mosaic, on exactly the grid the sampler reads. The analyser therefore always sees the real content at quarter resolution, which is the resolution it uses anyway. For the viewer, 1 pixel in 16 is not enough to make anything out. The unit test `groupPhotoPointSampledLikeTheScreenGrid` checks that faces and genders survive this sampling.
 
-**Stable blur.** Each person is a track. Gender evidence from every frame where their face is visible is summed with decay, and a label only flips on strong opposite evidence. A person who turns away keeps their label. Between analysed frames, the overlay moves each box along its measured velocity, so blur follows scrolling instead of lagging behind it.
+**Stable blur.** Each person is a track. Gender readings from the frames where their face is visible are kept as a running average that favours the newest, so repeating the same guess does not make it more certain. Someone is left unblurred only after at least two readings, and is blurred again only when the average falls clearly below that bar. A person who turns away keeps their average. Between analysed frames, the overlay moves each box along its measured velocity, so blur follows scrolling instead of lagging behind it.
 
 **Tall screens, square model.** The body detector takes a square input, so a whole portrait screen gets squeezed and people shrink. The detector also runs on overlapping square tiles down the screen. Balanced cycles through one tile per frame, and the tracker keeps people alive for a full tile cycle.
 
@@ -81,7 +81,7 @@ The test also uses 150 COCO photos with no people, to count false blurs. "Face s
 | Tiles, new tracks at 0.25 (briefly shipped, reverted) | 3.2% | 0.25 | 45% |
 | Shipped: tiles with stricter tile threshold, faceless boxes joined to faces | 8.5% | 0.04 | 1.4% |
 
-The **Strictness** setting moves these thresholds. It also sets how confident the gender label must be: 73% on Relaxed, 82% on Balanced and 92% on Strict.
+The **Strictness** setting moves these thresholds. It also sets how sure the gender model must be before someone is left unblurred: 88% on Relaxed, 95% on Balanced and 98% on Strict.
 
 | Strictness | New person / tile threshold | People missed | False blurs per screen, no people |
 |---|---|---|---|
@@ -121,7 +121,7 @@ Model timings on that phone came from the debug benchmark below: EfficientDet-Li
 Debug builds include that benchmark. Run it and read the results with:
 
 ```bash
-adb shell am broadcast -n com.halalblur.app/.debug.BenchmarkReceiver
+adb shell am broadcast -n com.wrenchtopia.halalblur/com.halalblur.app.debug.BenchmarkReceiver
 adb logcat -s HalalBlurBench
 ```
 

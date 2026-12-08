@@ -44,7 +44,6 @@ class BenchmarkReceiver : BroadcastReceiver() {
         for ((model, delegate) in listOf(
             "efficientdet_lite0_int8.tflite" to Delegate.CPU,
             "efficientdet_lite0_float16.tflite" to Delegate.GPU,
-            "efficientdet_lite2_int8.tflite" to Delegate.GPU,
         )) {
             if (only != null && only != "detector") continue
             runCatching {
