@@ -17,6 +17,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private var resumeTick by mutableIntStateOf(0)
     private var notice by mutableStateOf<String?>(null)
     private var setupRequested by mutableStateOf(false)
+    private var showA11yDisclosure by mutableStateOf(false)
 
     private val projectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val data = r.data
@@ -87,9 +93,7 @@ class MainActivity : ComponentActivity() {
                     start = ::onStartPressed,
                     stop = { CaptureService.stop(this) },
                     openOverlaySettings = ::openOverlaySettings,
-                    openAccessibilitySettings = {
-                        startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
-                    },
+                    openAccessibilitySettings = { showA11yDisclosure = true },
                     openAppInfo = {
                         startActivity(
                             Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
@@ -110,6 +114,35 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     HomeScreen(resumeTick = resumeTick, notice = notice, actions = actions)
+                }
+                if (showA11yDisclosure) {
+                    AlertDialog(
+                        onDismissRequest = { showA11yDisclosure = false },
+                        title = { Text("Accessibility Service Disclosure") },
+                        text = {
+                            Text(
+                                "HalalBlur uses Android's AccessibilityService API solely to display a fully opaque (100%) blur overlay on top of other apps while letting your taps pass through normally.\n\n" +
+                                    "This service does not read your screen content, text, passwords, messages, or actions. HalalBlur has no internet permission, so no personal or sensitive data is ever collected, stored, or shared.\n\n" +
+                                    "This permission is optional and you can turn it off anytime in Android Settings.",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showA11yDisclosure = false
+                                    startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                                },
+                            ) {
+                                Text("Agree & open settings")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showA11yDisclosure = false }) {
+                                Text("Not now")
+                            }
+                        },
+                    )
                 }
             }
         }
