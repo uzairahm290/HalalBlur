@@ -5,6 +5,7 @@ import android.graphics.PixelFormat
 import android.hardware.input.InputManager
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
@@ -31,7 +32,8 @@ class OverlayController(private val appContext: Context) {
         val (ctx, type, alpha) = when {
             a11y != null -> Triple(a11y, LP.TYPE_ACCESSIBILITY_OVERLAY, 1f)
             Settings.canDrawOverlays(appContext) -> Triple(
-                appContext.createWindowContext(display, LP.TYPE_APPLICATION_OVERLAY, null),
+                // The one-step createWindowContext(display, ...) needs Android 12; this also works on 11.
+                appContext.createDisplayContext(display).createWindowContext(LP.TYPE_APPLICATION_OVERLAY, null),
                 LP.TYPE_APPLICATION_OVERLAY,
                 maxPassThroughOpacity(),
             )
@@ -56,7 +58,13 @@ class OverlayController(private val appContext: Context) {
             title = "HalalBlur overlay"
         }
         val v = BlurOverlayView(ctx)
-        wm.addView(v, p)
+        try {
+            wm.addView(v, p)
+        } catch (e: RuntimeException) {
+            // The permission or accessibility token can disappear between the check and this call.
+            Log.e("OverlayController", "Could not add the overlay window", e)
+            return OverlayMode.NONE
+        }
         view = v
         windowManager = wm
         params = p

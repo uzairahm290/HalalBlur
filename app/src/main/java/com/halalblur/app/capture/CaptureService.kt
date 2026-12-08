@@ -21,12 +21,14 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import android.view.Display
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.IntentCompat
 import com.halalblur.app.MainActivity
 import com.halalblur.app.R
 import com.halalblur.app.overlay.BlurAccessibilityService
 import com.halalblur.app.overlay.OverlayController
+import com.halalblur.app.overlay.OverlayMode
 import com.halalblur.app.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +122,10 @@ class CaptureService : Service() {
         dpi = resources.configuration.densityDpi
 
         val mode = overlay.attach(display, width, height)
+        if (mode == OverlayMode.NONE) {
+            stopWithoutOverlay()
+            return
+        }
         readerThread = HandlerThread("capture-reader").also { it.start() }
         val r = newReader(width, height)
         reader = r
@@ -141,8 +147,18 @@ class CaptureService : Service() {
             BlurAccessibilityService.instance.drop(1).collect {
                 val m = overlay.attach(display, width, height)
                 PipelineStatus.update { s -> s.copy(overlayMode = m) }
+                if (m == OverlayMode.NONE) stopWithoutOverlay()
             }
         }
+    }
+
+    /** Capturing with nothing to draw on would report "on" while blurring nothing, so stop and say why. */
+    private fun stopWithoutOverlay() {
+        val message = getString(R.string.error_no_overlay)
+        PipelineStatus.update { it.copy(running = false, error = message) }
+        // The user is probably in another app, where the in-app error cannot be seen.
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        stopSelf()
     }
 
     private fun newReader(w: Int, h: Int): ImageReader =

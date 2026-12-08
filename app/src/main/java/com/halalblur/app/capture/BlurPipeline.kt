@@ -5,6 +5,8 @@ import ai.onnxruntime.OrtLoggingLevel
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
+import com.halalblur.app.R
 import com.halalblur.app.ml.BodyMask
 import com.halalblur.app.ml.Box
 import com.halalblur.app.ml.FaceGenderAnalyzer
@@ -27,7 +29,9 @@ import com.halalblur.app.track.SubjectFusion
 import com.halalblur.app.track.Track
 import com.halalblur.app.track.Tracker
 import java.io.Closeable
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -57,6 +61,7 @@ class BlurPipeline(private val context: Context) : Closeable {
     @Volatile private var nsfwHitsTime = 0L
     @Volatile private var nsfwMs = 0f
     @Volatile private var generation = 0
+    private var nsfwFailed = false // only touched on nsfwThread
     private val tracker = Tracker()
     private val sceneCut = SceneCut()
 
@@ -84,9 +89,16 @@ class BlurPipeline(private val context: Context) : Closeable {
     private var avgFrameNanos = 200_000_000.0
 
     fun reset() {
+        forgetScene()
+        sceneCut.reset()
+    }
+
+    /** Drops everything known about what is on screen, including any explicit-content run still in flight. */
+    private fun forgetScene() {
         tracker.reset()
         maskCache.clear()
-        sceneCut.reset()
+        generation++
+        nsfwHits = emptyList()
     }
 
     /** [baseCellPx] is the mosaic cell size at the default strength; the strength setting scales it. */
@@ -98,10 +110,7 @@ class BlurPipeline(private val context: Context) : Closeable {
         val t0 = System.nanoTime()
         if (sceneCut.isCut(frame)) {
             // New video or app: drop old people so their blur disappears immediately.
-            tracker.reset()
-            maskCache.clear()
-            generation++
-            nsfwHits = emptyList()
+            forgetScene()
         }
         scheduleNsfw(frame, settings.nsfw)
         val faceJob = faceThread.submit<Pair<List<com.halalblur.app.ml.Face>, Long>> {
@@ -164,13 +173,22 @@ class BlurPipeline(private val context: Context) : Closeable {
         if (nsfwJob?.isDone == false) return
         val gen = generation
         nsfwJob = nsfwThread.submit {
-            val s = System.nanoTime()
-            val hits = nsfwDetector.detect(frame, mode.minScore)
-                .filter { it.label in (if (mode == NsfwMode.STRICT) NsfwDetector.STRICT else NsfwDetector.STANDARD) }
-            nsfwMs = (System.nanoTime() - s) / 1e6f
-            if (gen == generation) {
-                nsfwHits = hits
-                nsfwHitsTime = frame.timeNanos
+            try {
+                val s = System.nanoTime()
+                val hits = nsfwDetector.detect(frame, mode.minScore)
+                    .filter { it.label in (if (mode == NsfwMode.STRICT) NsfwDetector.STRICT else NsfwDetector.STANDARD) }
+                nsfwMs = (System.nanoTime() - s) / 1e6f
+                if (gen == generation) {
+                    nsfwHits = hits
+                    nsfwHitsTime = frame.timeNanos
+                }
+            } catch (e: Throwable) {
+                // A Future keeps the exception to itself, so report it here, once rather than every frame.
+                if (!nsfwFailed) {
+                    nsfwFailed = true
+                    Log.e("BlurPipeline", "Explicit-content detection failed", e)
+                    PipelineStatus.update { it.copy(error = context.getString(R.string.error_nsfw_failed)) }
+                }
             }
         }
     }
@@ -362,12 +380,29 @@ class BlurPipeline(private val context: Context) : Closeable {
     }
 
     override fun close() {
-        faceThread.shutdownNow()
-        nsfwThread.shutdownNow()
+        // A running inference cannot be interrupted, and freeing its model mid-run can crash the process,
+        // so both worker threads must finish first.
+        faceThread.shutdown()
+        nsfwThread.shutdown()
+        awaitFinished(faceThread)
+        awaitFinished(nsfwThread)
         nsfwDetector.close()
         personDetector.close()
         segmenter.close()
         faceAnalyzer.close()
+    }
+
+    /** Waits even if this thread was interrupted (that is how the service stops it), then restores the flag. */
+    private fun awaitFinished(executor: ExecutorService) {
+        var interrupted = Thread.interrupted()
+        while (true) {
+            try {
+                if (executor.awaitTermination(1, TimeUnit.SECONDS)) break
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     companion object {
