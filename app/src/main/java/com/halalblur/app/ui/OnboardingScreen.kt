@@ -88,9 +88,7 @@ private enum class Step { WELCOME, CHOICES, OVERLAY, ACCESSIBILITY, NOTIFICATION
 @Composable
 fun OnboardingScreen(resumeTick: Int, actions: HomeActions, onFinish: (startNow: Boolean) -> Unit) {
     val steps = remember {
-        Step.entries.filter {
-            it != Step.ACCESSIBILITY && (it != Step.NOTIFICATIONS || Build.VERSION.SDK_INT >= 33)
-        }
+        Step.entries.filter { it != Step.NOTIFICATIONS || Build.VERSION.SDK_INT >= 33 }
     }
     var index by rememberSaveable { mutableIntStateOf(0) }
     val step = steps[index]
@@ -355,7 +353,7 @@ private fun Choices(target: BlurTarget, unsure: Boolean, nsfw: NsfwMode) {
 @Composable
 private fun OverlayStep(ready: Boolean) {
     Heading(
-        "Permission 1 of ${if (Build.VERSION.SDK_INT >= 33) 2 else 1}",
+        "Permission 1 of ${if (Build.VERSION.SDK_INT >= 33) 3 else 2}",
         "Let HalalBlur draw the blur",
         "The blur is drawn on top of whichever app you are using. Android asks you to allow this once.",
     )
@@ -405,7 +403,7 @@ private fun AccessibilityStep(on: Boolean, actions: HomeActions) {
 @Composable
 private fun NotificationStep(ok: Boolean) {
     Heading(
-        "Permission 2 of 2 · Optional",
+        "Permission 3 of 3 · Optional",
         "Keep a Stop button handy",
         "While blurring is on, a notification lets you stop it from anywhere. Without it you need to open HalalBlur to stop.",
     )
@@ -421,6 +419,7 @@ private fun Ready(target: BlurTarget, unsure: Boolean, nsfw: NsfwMode, fullStren
         SummaryLine("Blurring", target.label)
         if (target != BlurTarget.EVERYONE) SummaryLine("When unsure", if (unsure) "Blurred" else "Not blurred")
         SummaryLine("Explicit content", nsfw.label)
+        SummaryLine("Blur strength", if (fullStrength) "Full" else "80% (turn on full-strength blur)")
     }
     Spacer(Modifier.height(20.dp))
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
